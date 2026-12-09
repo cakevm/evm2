@@ -174,8 +174,13 @@ fn run_inner<T: EvmTypesHost, M: InspectMode<T>>(
     let mut cursor = imp::Cursor::new(pc, stack.len());
     let steps = if M::INSPECT { state.steps() } else { OpcodeSet::EMPTY };
     // Without this, the loop's offset in its 64-byte line depends on unrelated code size, and a
-    // loop that crosses a line costs about 20%.
-    #[cfg(all(not(miri), any(target_arch = "x86_64", target_arch = "aarch64")))]
+    // loop that crosses a line costs about 20%. Windows on aarch64 is left out: LLVM cannot emit the
+    // function's unwind info when its code contains an alignment directive.
+    #[cfg(all(
+        not(miri),
+        any(target_arch = "x86_64", target_arch = "aarch64"),
+        not(all(target_arch = "aarch64", target_os = "windows"))
+    ))]
     // SAFETY: The directive only pads with nops. It reads and writes no memory or registers.
     unsafe {
         core::arch::asm!(".p2align 6", options(nomem, nostack, preserves_flags));
